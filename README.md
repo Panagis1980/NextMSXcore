@@ -57,6 +57,10 @@ the Next's card is usually FAT32), PS/2 keyboard, VGA output.
    **Update** on the same slot (the Next runs the copy in its flash, not the file).
 4. Start the core from the same menu (or with `.CORE` from NextBASIC).
 
+With only the zip copied, the core starts **C-BIOS** and shows *"No cartridge
+found"*. That is the expected result: the core works, but C-BIOS has nothing to
+run yet. Add a game (below) or your own MSX2 BIOS for MSX-BASIC.
+
 Files:
 
 ```
@@ -97,11 +101,14 @@ Game ROMs are not included either; use your own cartridge dumps.
 
 ### Loading a cartridge game (v1.0)
 
-Put the game's `.ROM` file in `machines/msx2/` and add a line to `core.cfg`:
+Put the game's `.ROM` file in `machines/msx2/` and add a line to `core.cfg`,
+after the `NEXTOR.ROM` line:
 
 ```
 resource=GAME.ROM,32
 ```
+
+The file named there must exist, or the Next refuses to start the core.
 
 The firmware loads it into the cartridge memory (slot 2, SRAM page 32, up to 512K)
 before the core starts. Plain ROMs (8K to 32K) and Konami SCC mapper games work.

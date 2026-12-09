@@ -1,0 +1,2 @@
+ext/zxnext/cores/zxnext/src/video/hdmi/hdmidataencoder.v
+rtl/clock_mmcm.v

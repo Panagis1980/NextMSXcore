@@ -1,0 +1,12 @@
+build/
+sw/menu/obj/
+sw/menu/test/work/
+__pycache__/
+*.pyc
+# MSX / game ROM images are not part of this repository (copyright)
+*.ROM
+*.rom
+!sim/vdptest/*.rom
+# the two free ROMs that ship with the core
+!sd/machines/msx2/MSXROMS.ROM
+!sd/machines/msx2/NEXTOR.ROM

@@ -1,0 +1,6 @@
+# FPGA-only sources (Xilinx primitives / Verilog)
+ext/zxnext/cores/zxnext/src/video/hdmi/encoder.vhd
+ext/zxnext/cores/zxnext/src/video/hdmi/hdmidelay.vhd
+ext/zxnext/cores/zxnext/src/video/hdmi/hdmi.vhd
+ext/zxnext/cores/zxnext/src/video/hdmi/xilinx/hdmi_out_xilinx_a7.vhd
+rtl/zxnext_issue5_top.vhd

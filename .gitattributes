@@ -6,3 +6,4 @@
 *.nxi binary
 *.jpg binary
 *.png binary
+*.cfg -text

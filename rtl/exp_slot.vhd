@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 --
--- MSX1 FPGA project
+-- MSX1 FPGA project (MSX2 Next copy: synchronous reset of the IPL-dependent register)
 --
 -- Copyright (c) 2016, Fabio Belavenuto (belavenuto@gmail.com)
 --
@@ -70,16 +70,18 @@ begin
 
 	ffff_s	<= and_reduce(addr_i);		-- '1' when address=0xFFFF
 
-	process(reset_i, ipl_en_i, clock_i)
+	-- MSX2 Next: synchronous reset (see rtl/pio.vhd: a reset value that depends
+	-- on ipl_en_i was built wrong as an asynchronous load by the open-source toolchain)
+	process(clock_i)
 	begin
-		if reset_i = '1' then
+		if rising_edge(clock_i) then
+		  if reset_i = '1' then
 			if ipl_en_i = '1' then
 				exp_reg_s <= X"FB";		-- If IPL enabled, put frame 0,2,3 to subslot 3 and frame 1 to subslot 2 (enable MSXSD)
 			else
 				exp_reg_s <= X"00";
 			end if;
-		elsif rising_edge(clock_i) then
-			if req_i = '1' and sltsl_n_i = '0' and wr_n_i = '0'and ffff_s = '1' then
+		  elsif req_i = '1' and sltsl_n_i = '0' and wr_n_i = '0'and ffff_s = '1' then
 				exp_reg_s <= data_i;
 			end if;
 		end if;

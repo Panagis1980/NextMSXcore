@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 --
--- MSX1 FPGA project
+-- MSX1 FPGA project (MSX2 Next copy: synchronous reset of the IPL-dependent register)
 --
 -- Copyright (c) 2016, Fabio Belavenuto (belavenuto@gmail.com)
 --
@@ -75,14 +75,19 @@ begin
 			   (others => '0');
 
 	-- Write request
-	process(reset_i, ipl_en_i, clock_master_i)
+	-- MSX2 Next: synchronous reset. The reset value of port A depends on a
+	-- signal (ipl_en_i); as an asynchronous load the open-source toolchain
+	-- (Yosys/nextpnr-xilinx) built it wrong and the IPL never ran (slot 0 at
+	-- power-on instead of slot 3). The reset lasts many clocks, so this is the
+	-- same behaviour.
+	process(clock_master_i)
 		variable port_c_addr_v	: integer range 0 to 7;
 	begin
-		if reset_i = '1' then
+		if rising_edge(clock_master_i) then
+		  if reset_i = '1' then
 			port_a_r	<= (others => ipl_en_i);		-- If IPL enabled, configure all frames to slot 3
 			port_c_r	<= (7 => '0', others => '1');	-- MSB=0: beep silent
-		elsif rising_edge(clock_master_i) then
-			if req_i = '1' and cs_n_i = '0' and wr_n_i = '0' then
+		  elsif req_i = '1' and cs_n_i = '0' and wr_n_i = '0' then
 				if addr_i = "00" then
 					port_a_r <= data_i;
 				elsif addr_i = "10" then

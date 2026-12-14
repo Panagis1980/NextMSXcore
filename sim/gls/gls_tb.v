@@ -25,6 +25,9 @@ module gls_tb (
     assign icap_wr = icap_write;
 
 `ifdef GLS_IOTRACE
+`ifndef GLS_NTRACE
+`define GLS_NTRACE 0
+`endif
     // CPU trace (netlist names): OUT writes like build/simllvm/msx2_trace.txt, first M1 fetches
     wire        t_iorq = dut.\board.the_msx.cpu.iorq_n_s ;
     wire        t_wr   = dut.\board.the_msx.cpu.wr_n_s ;
@@ -42,16 +45,18 @@ module gls_tb (
         t_iow_q <= t_iorq | t_wr;
         t_m1_q <= t_m1 | t_mreq | t_rd;
         if (!(t_m1 | t_mreq | t_rd)) begin t_a_q <= t_a; t_di_q <= t_di; end
-        if (t_iow_q && !(t_iorq | t_wr) && n_io < 0) begin
+        if (t_iow_q && !(t_iorq | t_wr) && n_io < `GLS_NTRACE) begin
             $display("OUT %02X,%02X", t_a[7:0], t_do);
             n_io = n_io + 1;
         end
-        if (!t_m1_q && (t_m1 | t_mreq | t_rd) && n_m1 < 0) begin
-            $display("M1 %04X %02X", t_a_q, t_di_q);
+        if (!t_m1_q && (t_m1 | t_mreq | t_rd) && n_m1 < `GLS_NTRACE) begin
+            $display("M1 %04X %02X ipl_bw %b", t_a_q, t_di_q, dut.\board.the_msx.iplram_bw_s );
             n_m1 = n_m1 + 1;
         end
     end
 
+`endif
+`ifdef GLS_VPROBE
     // video path probe: per output frame, how many pixel clocks each stage was non-zero
     wire [5:0] p_dec = dut.\board.the_msx.vdp.u_vdp_colordec.ff_video_r ;
     wire [5:0] p_vdp = dut.\board.the_msx.vdp.ivideor_vdp ;

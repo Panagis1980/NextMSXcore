@@ -1,4 +1,5 @@
--- MSX2 Next: copy of fblabs-fpga-cores V9958/vdp_register.vhd; the palette
+-- MSX2 Next: copy of fblabs-fpga-cores V9958/vdp_register.vhd; CPU waits while a VRAM
+-- access is queued (busy_s, test: sim/vdptest/run_vramrw.sh); the palette
 -- memories use rtl/vdp_palram.vhd (MSX2 default palette at power-on).
 --
 --  vdp_register.vhd
@@ -258,7 +259,39 @@ ARCHITECTURE RTL OF VDP_REGISTER IS
 
     signal wait_n_s                 : std_logic                         := '1';
 
+    -- MSX2 Next: CPU <-> VRAM handshake. MSX1FPGA held the CPU only when a VRAM
+    -- write was still queued. With a read prefetch or an address change still
+    -- queued the CPU went on: a queued write then landed at the NEW address, and
+    -- IN 98h could return the byte after the one asked for (the prefetch it starts
+    -- finished before the Z80 sampled the bus). In text mode, where the display
+    -- uses most VRAM slots, this corrupted the character under the BIOS cursor.
+    -- Now any access to ports 98h/99h/9Bh waits while anything is queued, and the
+    -- read data is taken when the read is accepted.
+    signal rdreq_s                  : std_logic;
+    signal addrsetreq_s             : std_logic;
+    signal rd_settle_q              : std_logic_vector(1 downto 0)      := "00";
+    signal busy_s                   : std_logic;
+
 BEGIN
+
+    VDPVRAMRDREQ        <= rdreq_s;
+    VDPVRAMADDRSETREQ   <= addrsetreq_s;
+
+    -- the read ACK comes when the slot is granted; the data is latched 2 clocks later
+    PROCESS( CLK21M )
+    BEGIN
+        IF( CLK21M'EVENT AND CLK21M = '1' )THEN
+            IF( rdreq_s /= VDPVRAMRDACK )THEN
+                rd_settle_q <= "11";
+            ELSIF( rd_settle_q /= "00" )THEN
+                rd_settle_q <= rd_settle_q - 1;
+            END IF;
+        END IF;
+    END PROCESS;
+
+    busy_s  <=  '1' WHEN( (vram_req_s /= VDPVRAMWRACK) OR (rdreq_s /= VDPVRAMRDACK) OR
+                          (addrsetreq_s /= VDPVRAMADDRSETACK) OR (rd_settle_q /= "00") )ELSE
+                '0';
 
     SPVDPS0RESETREQ         <= FF_SPVDPS0RESETREQ;
 
@@ -386,7 +419,11 @@ BEGIN
         IF( RESET = '1' )THEN
             DBI <= (OTHERS => '0');
         ELSIF( CLK21M'EVENT AND CLK21M = '1' )THEN
-            IF csr_n_i = '0' THEN
+            -- MSX2 Next: taken once, when the read is accepted (see busy_s), not on
+            -- every clock of the read: the prefetch this read starts must not
+            -- replace the byte before the Z80 samples it
+            IF old_csr_n_q = '1' AND csr_n_i = '0' AND
+               NOT (ADR(1 DOWNTO 0) = "00" AND busy_s = '1') THEN
                 -- READ REQUEST
                 CASE( ADR(1 DOWNTO 0) )IS
                 WHEN "00"       => -- PORT#0 (0x98): READ VRAM
@@ -488,8 +525,8 @@ BEGIN
             VDPREGWRPULSE           <= '0';
             VDPREGPTR               <= (OTHERS => '0');
             vram_req_s              <= '0';
-            VDPVRAMRDREQ            <= '0';
-            VDPVRAMADDRSETREQ       <= '0';
+            rdreq_s            <= '0';
+            addrsetreq_s       <= '0';
             VDPVRAMACCESSADDRTMP    <= (OTHERS => '0');
             VDPVRAMACCESSDATA       <= (OTHERS => '0');
             FF_R0_DISP_MODE         <= (OTHERS => '0');
@@ -548,11 +585,20 @@ BEGIN
             old_csr_n_q <= csr_n_i;
             old_csw_n_q <= csw_n_i;
 
-            IF old_csr_n_q = '1' and csr_n_i = '0' THEN
+            IF old_csr_n_q = '1' and csr_n_i = '0' and ADR(1 DOWNTO 0) = "00" and busy_s = '1' THEN
+                -- MSX2 Next: VRAM read while a VRAM access is queued: wait, retry next clock
+                old_csr_n_q <= '1';
+                wait_n_s    <= '0';
+            ELSIF old_csw_n_q = '1' and csw_n_i = '0' and ADR(1 DOWNTO 0) /= "10" and busy_s = '1' THEN
+                -- MSX2 Next: VRAM write, address/register write while a VRAM access is queued
+                old_csw_n_q <= '1';
+                wait_n_s    <= '0';
+            ELSIF old_csr_n_q = '1' and csr_n_i = '0' THEN
                 -- READ REQUEST
+                wait_n_s    <= '1';
                 CASE ADR(1 DOWNTO 0) IS
                 WHEN "00"       => -- PORT#0 (0x98): READ VRAM
-                    VDPVRAMRDREQ <= NOT VDPVRAMRDACK;
+                    rdreq_s <= NOT VDPVRAMRDACK;
                 WHEN "01"       => -- PORT#1 (0x99): READ STATUS REGISTER
                     VDPP1IS1STBYTE <= '1';
                     CASE VDPR15STATUSREGNUM IS
@@ -572,6 +618,7 @@ BEGIN
                 END CASE;
             ELSIF old_csw_n_q = '1' and csw_n_i = '0' THEN
                 -- WRITE REQUEST
+                wait_n_s    <= '1';
                 CASE ADR(1 DOWNTO 0) IS
                     WHEN "00"       => -- PORT#0 (0x98): WRITE VRAM
                         IF vram_req_s /= VDPVRAMWRACK then
@@ -595,12 +642,12 @@ BEGIN
                                 WHEN "01" =>    -- SET VRAM ACCESS ADDRESS(WRITE)
                                     VDPVRAMACCESSADDRTMP( 7 DOWNTO 0 ) <= VDPP1DATA( 7 DOWNTO 0);
                                     VDPVRAMACCESSADDRTMP(13 DOWNTO 8 ) <= DBO( 5 DOWNTO 0);
-                                    VDPVRAMADDRSETREQ <= NOT VDPVRAMADDRSETACK;
+                                    addrsetreq_s <= NOT VDPVRAMADDRSETACK;
                                 WHEN "00" =>    -- SET VRAM ACCESS ADDRESS(READ)
                                     VDPVRAMACCESSADDRTMP( 7 DOWNTO 0 ) <= VDPP1DATA( 7 DOWNTO 0);
                                     VDPVRAMACCESSADDRTMP(13 DOWNTO 8 ) <= DBO( 5 DOWNTO 0);
-                                    VDPVRAMADDRSETREQ <= NOT VDPVRAMADDRSETACK;
-                                    VDPVRAMRDREQ <= NOT VDPVRAMRDACK;
+                                    addrsetreq_s <= NOT VDPVRAMADDRSETACK;
+                                    rdreq_s <= NOT VDPVRAMRDACK;
                                 WHEN "10" =>    -- DIRECT REGISTER SELECTION
                                     VDPREGPTR <= DBO( 5 DOWNTO 0);
                                     VDPREGWRPULSE <= '1';
@@ -687,7 +734,7 @@ BEGIN
                             REG_R13_BLINK_PERIOD    <= VDPP1DATA;
                         WHEN "01110" =>     -- #14
                             VDPVRAMACCESSADDRTMP( 16 DOWNTO 14 ) <= VDPP1DATA( 2 DOWNTO 0);
-                            VDPVRAMADDRSETREQ <= NOT VDPVRAMADDRSETACK;
+                            addrsetreq_s <= NOT VDPVRAMADDRSETACK;
                         WHEN "01111" =>     -- #15
                             VDPR15STATUSREGNUM <= VDPP1DATA( 3 DOWNTO 0);
                         WHEN "10000" =>     -- #16

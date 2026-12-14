@@ -18,7 +18,8 @@ entity tb_msx2 is
 	generic (
 		rom_file_g	: string	:= "MSXROMS.ROM";
 		frames_g	: integer	:= 60;
-		out_dir_g	: string	:= "."
+		out_dir_g	: string	:= ".";
+		ipl_g		: boolean	:= false		-- true: run the IPL (cartridge menu) at power-on
 	);
 end entity;
 
@@ -87,7 +88,7 @@ begin
 	dut: entity work.msx2_board
 	generic map (
 		debounce_bits_g	=> 4,
-		skip_ipl_g		=> true
+		skip_ipl_g		=> not ipl_g
 	)
 	port map (
 		clock_master_i	=> clk_master,

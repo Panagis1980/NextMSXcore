@@ -35,16 +35,16 @@ ext/msx1fpga/src/peripheral/vm2413/controller.vhd
 ext/msx1fpga/src/peripheral/vm2413/temporalmixer.vhd
 ext/msx1fpga/src/peripheral/vm2413/opll.vhd
 ext/msx1fpga/src/peripheral/ym2149s.vhd
-ext/msx1fpga/src/peripheral/swioports.vhd
+rtl/swioports.vhd
 ext/msx1fpga/src/peripheral/msxsd.vhd
 ext/msx1fpga/src/peripheral/ps2_iobase.vhd
 ext/msx1fpga/src/peripheral/ps2_base.vhd
-ext/msx1fpga/src/peripheral/pio.vhd
+rtl/pio.vhd
 ext/msx1fpga/src/peripheral/memoryctl.vhd
 ext/msx1fpga/src/peripheral/keymap.vhd
-ext/msx1fpga/src/peripheral/exp_slot.vhd
+rtl/exp_slot.vhd
 ext/msx1fpga/src/peripheral/escci/scc_wave.vhd
-ext/msx1fpga/src/peripheral/escci/escci.vhd
+rtl/escci.vhd
 ext/msx1fpga/src/peripheral/keyboard.vhd
 ext/msx1fpga/src/audio/mixeru.vhd
 # V9958 (ESE/OCM, fblabs-fpga-cores)

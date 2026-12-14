@@ -773,7 +773,9 @@ begin
 				iplram_bw_s <= '0';
 			end if;
 		elsif rising_edge(clock_master_i) then
-			if req_io_s = '1' and pio_cs_n_s = '0' and wr_n_s = '0' then
+			-- Next port: only a write to port A8h (slot select) ends the IPL, so the
+			-- game menu can scan the keyboard through port AAh first
+			if req_io_s = '1' and pio_cs_n_s = '0' and wr_n_s = '0' and cpu_addr_s(1 downto 0) = "00" then
 				iplram_bw_s <= '1';
 			end if;
 		end if;

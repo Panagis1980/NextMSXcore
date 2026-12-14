@@ -1,6 +1,10 @@
 -------------------------------------------------------------------------------
 --
 -- MSX1 FPGA project
+-- MSX2 Next copy: the write and read processes use synchronous resets (an
+-- asynchronous reset that holds other registers was built as a gated clock
+-- and latches by the open-source toolchain).
+--
 --
 -- Copyright (c) 2016, Fabio Belavenuto (belavenuto@gmail.com)
 --
@@ -172,13 +176,14 @@ begin
 	end process;
 
 	-- Write to Switched I/O ports
-	process (por_i, reset_i, clock_i, nextor_en_i, mr_type_i, vga_on_i)
+	process (clock_i)
 		variable turbo_on_de_v	: std_logic_vector(1 downto 0) := "00";
 		variable vga_on_de_v	: std_logic_vector(1 downto 0) := "00";
 		variable scln_on_de_v	: std_logic_vector(1 downto 0) := "00";
 		variable vf_on_de_v		: std_logic_vector(1 downto 0) := "00";
 		variable keymap_we_a_v	: std_logic;
 	begin
+		if rising_edge(clock_i) then
 		if por_i = '1' then
 			nextor_en_q		<= nextor_en_i;
 			mapper_q		<= mr_type_i;
@@ -198,7 +203,7 @@ begin
 		elsif reset_i = '1' then
 			softreset_q		<= '0';
 			keymap_we_n_s	<= '1';
-		elsif rising_edge(clock_i) then
+		else
 			turbo_on_de_v	:= turbo_on_de_v(0) & turbo_on_k_i;
 			vga_on_de_v		:= vga_on_de_v(0)   & vga_on_k_i;
 			scln_on_de_v	:= scln_on_de_v(0)  & scanline_on_k_i;
@@ -293,6 +298,7 @@ begin
 			end if;
 			keymap_we_a_v	:= keymap_we_n_s;
 		end if;
+		end if;
 	end process;
 
 	-- Detect edges for reading and writing FIFO
@@ -313,15 +319,16 @@ begin
 	end process;
 
 	-- Reading register
-	process (reset_i, clock_i)
+	process (clock_i)
 		variable index_v		: integer range 0 to 20	:= 0;
 		variable reading_v	: boolean	:= false;
 		variable char_v		: character;
 	begin
+		if rising_edge(clock_i) then
 		if reset_i = '1' then
 			reading_v 	:= false;
 			index_v		:= 0;
-		elsif rising_edge(clock_i) then
+		else
 			-- Panasonic
 			if    req_i = '1' and cs_n_i = '0' and rd_n_i = '0' and maker_id_s = PANAMKID_C then
 				if addr_i = X"1" then
@@ -390,6 +397,7 @@ begin
 				reading_v	:= false;
 			end if;
 
+		end if;
 		end if;
 	end process;
 

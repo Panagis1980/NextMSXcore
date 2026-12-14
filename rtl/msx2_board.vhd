@@ -467,14 +467,19 @@ begin
 	---------------------------------------------------------------------------
 	-- Resets
 	---------------------------------------------------------------------------
-	por_s		<= '1'	when pll_locked_i = '0' or soft_por_s = '1'	else '0';
-	reset_s		<= '1'	when soft_rst_cnt_s = X"01" or btn_q(0) = '1'	else '0';
+	-- Next port: the RESET button is a power-on reset, so the IPL game menu runs again
+	por_s		<= '1'	when pll_locked_i = '0' or soft_por_s = '1' or btn_q(0) = '1'	else '0';
+	-- Next port: in MSX1FPGA reset_s was '1' only while the counter was 01 and it
+	-- cleared the counter asynchronously, a pulse of a few ns that only asynchronous
+	-- resets catch. The PIO, slot expander and switched I/O now reset synchronously
+	-- (openXC7 builds asynchronous loads wrongly), so the reset is held during the
+	-- power-on reset and for the last 15 clocks of the count, all synchronous.
+	reset_s		<= '1'	when por_s = '1' or btn_q(0) = '1' or
+							 (soft_rst_cnt_s /= X"00" and soft_rst_cnt_s < X"10")	else '0';
 
-	process(reset_s, clock_master_i)
+	process(clock_master_i)
 	begin
-		if reset_s = '1' then
-			soft_rst_cnt_s	<= X"00";
-		elsif rising_edge(clock_master_i) then
+		if rising_edge(clock_master_i) then
 			if (soft_reset_k_s = '1' or soft_reset_s_s = '1' or por_s = '1') and soft_rst_cnt_s = X"00" then
 				soft_rst_cnt_s	<= X"FF";
 			elsif soft_rst_cnt_s /= X"00" then

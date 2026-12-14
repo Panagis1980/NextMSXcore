@@ -292,11 +292,12 @@ begin
 	-- The MSX2
 	---------------------------------------------------------------------------
 	-- The Next firmware loads MSXROMS.ROM (SRAM pages 0-3) and NEXTOR.ROM (pages 8-15)
-	-- from machines/msx2/core.cfg before starting the core, so the MSX1FPGA SD loader
-	-- (FAT16 only) is not needed: the CPU starts the BIOS directly.
+	-- from machines/msx2/core.cfg before starting the core. The IPL ROM is the
+	-- cartridge menu (sw/menu): it lists the .ROM files of both SD cards, loads the
+	-- chosen one into the cartridge slot (pages 32-63), sets its mapper and boots.
 	board: entity work.msx2_board
 	generic map (
-		skip_ipl_g			=> true
+		skip_ipl_g			=> false
 	)
 	port map (
 		clock_master_i		=> clk_master,

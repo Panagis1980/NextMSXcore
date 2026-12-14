@@ -8,6 +8,24 @@ RTC, Nextor SD interface) running on the ZX Spectrum Next **Issue 5** board
 |---|---|---|
 | ![King's Valley running on the core](docs/images/msx_kings_valley.jpg) | ![Next core menu with the MSX2 core](docs/images/next_core_menu_msx2.jpg) | ![C-BIOS start-up](docs/images/msx_cbios_boot.jpg) |
 
+## Quick guide
+
+**You can select ROMs from the SD card, or enter Nextor and run SofaRun.**
+
+1. Copy the zip's `machines/msx2/` folder to the Next's SD card and install the core
+   (hold **C** during a hard reset, see [Installing](#installing-release-zip)).
+2. Put your cartridge `.ROM` files in `machines/msx2/roms/`.
+3. Start the core: the **cartridge menu** lists the ROMs of both SD cards.
+   Choose one with the cursor keys (or joystick) and **ENTER** / fire, and it starts.
+4. Or choose **"No cartridge"** (or press EDIT = ESC): the MSX boots without a
+   cartridge, and if a Nextor card is in the second SD slot it boots **MSX-DOS 2**
+   from it, where you can run **SofaRun** to browse and start games, disk images
+   and more. MSX-BASIC and MSX-DOS need your own MSX2 BIOS ROMs (see
+   [Nextor, MSX-DOS and SofaRun](#nextor-msx-dos-and-sofarun)); the included C-BIOS runs cartridges only.
+5. Press the Next's **RESET** button to come back to the menu.
+
+New SD card with ROMs? Plug it in and press RESET: the menu reads the cards again.
+
 ---
 
 > ## Disclaimer: all credit goes to the original authors
@@ -41,25 +59,30 @@ Running on a real ZX Spectrum Next KS3 (Issue 5) over HDMI:
 
 * C-BIOS and real MSX2 BIOS + MSX-BASIC boot.
 * Graphics modes including the bitmap screens (SCREEN 5 to 8), sprites.
-* MSX2 cartridge games up to 128K and more (e.g. King's Valley 2) with PSG and SCC sound.
+* MSX2 cartridge games up to 512K (e.g. King's Valley 2) with PSG and SCC sound,
+  chosen in the cartridge menu at power-on / RESET (v1.1).
+* Nextor 2.1 + MSX-DOS 2 + SofaRun from a FAT16 card in the second SD slot,
+  reading and writing (v1.1).
 * Next keyboard and joystick.
 
-Not tested yet: Nextor from the SD card (Nextor only reads FAT12/FAT16 partitions,
-the Next's card is usually FAT32), PS/2 keyboard, VGA output.
+Not tested yet: PS/2 keyboard, VGA output.
 
 ## Installing (release zip)
 
 1. Download `NextMSXcore-vX.Y.zip` from the [Releases](../../releases) page.
-2. Copy its `machines/msx2/` folder to `machines/msx2/` on the Next's SD card.
+2. Copy its `machines/msx2/` folder to `machines/msx2/` on the Next's SD card
+   (with the `roms` folder inside it).
    The folder name must stay `msx2` (8 characters at most).
 3. On the Next, hold **C** during a hard reset to open the core menu, choose a free
    slot and **install** "MSX2 (V9958)". After copying a newer `core3.bit`, choose
    **Update** on the same slot (the Next runs the copy in its flash, not the file).
 4. Start the core from the same menu (or with `.CORE` from NextBASIC).
 
-With only the zip copied, the core starts **C-BIOS** and shows *"No cartridge
-found"*. That is the expected result: the core works, but C-BIOS has nothing to
-run yet. Add a game (below) or your own MSX2 BIOS for MSX-BASIC.
+The core starts with the cartridge menu. With only the zip copied and no ROMs on
+the cards, choose "No cartridge": the core starts **C-BIOS**, which shows *"No
+cartridge found"*. That is the expected result: the core works, but C-BIOS has
+nothing to run yet. Add games (below) or your own MSX2 BIOS for MSX-BASIC and
+MSX-DOS.
 
 Files:
 
@@ -69,6 +92,7 @@ machines/msx2/core.cfg       tells the Next firmware which ROMs to load into SRA
 machines/msx2/core.nxi       picture for the core menu
 machines/msx2/MSXROMS.ROM    64K: MAIN 32K + MSX-MUSIC 16K + SUB-ROM 16K (C-BIOS 0.29)
 machines/msx2/NEXTOR.ROM     Nextor 2.1.2 with the MSX1FPGA SD driver
+machines/msx2/roms/          put your cartridge .ROM files here
 machines/msx2/CBIOS_README.txt, NEXTOR_LICENSE.md   licences of the two ROMs
 ```
 
@@ -81,7 +105,7 @@ Only free, legally distributable ROMs are included (in the zip and in
 * `NEXTOR.ROM`: **Nextor 2.1.2** kernel with the MSX1FPGA SD driver, Nextor licence.
 
 C-BIOS starts cartridge games but has **no MSX-BASIC and no disk support**.
-To get MSX-BASIC you need the ROMs of a real MSX2, which are copyrighted, so use
+To get MSX-BASIC and MSX-DOS (Nextor, SofaRun) you need the ROMs of a real MSX2, which are copyrighted, so use
 your own copies:
 
 | File you need | Size | Example (Philips NMS 8245 names) |
@@ -99,20 +123,51 @@ python3 scripts/make_msxroms.py --main <msx2 main 32K> --sub <msx2 sub 16K> [--e
 
 Game ROMs are not included either; use your own cartridge dumps.
 
-### Loading a cartridge game (v1.0)
+### Cartridge menu
 
-Put the game's `.ROM` file in `machines/msx2/` and add a line to `core.cfg`,
-after the `NEXTOR.ROM` line:
+At power-on and on every RESET the core shows a menu of the `.ROM` files on both
+SD cards. On each card it looks in `\MACHINES\MSX2\ROMS`, else `\ROMS`, else
+the root folder (FAT16 or FAT32, long file names shown). The chosen ROM (up to
+512K) is loaded into the cartridge slot, its mapper is guessed (plain, Konami,
+Konami SCC, ASCII8, ASCII16) and the MSX starts.
+
+| Key | Action |
+|---|---|
+| cursor up / down (or joystick) | select |
+| cursor left / right | page up / down |
+| ENTER (or fire) | start the selected ROM |
+| EDIT (= ESC) or "No cartridge" | start without a cartridge (MSX-BASIC or MSX-DOS) |
+
+### Nextor, MSX-DOS and SofaRun
+
+Nextor is always in the machine (slot 3-2). It uses the **second SD slot**, the
+card the Next does not boot from, so the Next's own FAT32 card is not touched.
+Prepare that card like the card of an MSX SD cartridge:
+
+* **Partition 1 FAT16** (Nextor 2.1 reads FAT12/FAT16 only; up to 4 GB). Other
+  partitions on the card are ignored.
+* In its root: `NEXTOR.SYS` and `COMMAND2.COM` from the
+  [Nextor releases](https://github.com/Konamiman/Nextor/releases), plus your
+  `AUTOEXEC.BAT`, tools and games.
+* Your own MSX2 BIOS in `MSXROMS.ROM` (C-BIOS cannot run MSX-DOS).
+
+Choose "No cartridge" in the menu and the MSX boots MSX-DOS 2 from that card.
+
+**SofaRun** (by Louthrax, <https://www.louthrax.net/>) is a menu for MSX-DOS that
+starts ROM, DSK and CAS files. Copy it to a folder on the Nextor card (e.g. `\SR`),
+put that folder in the `PATH` and type `SR`, or start it from `AUTOEXEC.BAT`.
+
+SofaRun loads ROMs into the core's cartridge slot (it sees it as an "ESE SCC")
+and remembers the last loaded ROM in `SROM.FLH`, as if that memory kept its
+contents. The cartridge menu and a power-off clear it, so the same game would
+crash the next time. Delete the file at every boot, in `AUTOEXEC.BAT`:
 
 ```
-resource=GAME.ROM,32
+if exist a:\settings\srom.flh del a:\settings\srom.flh
+sr
 ```
 
-The file named there must exist, or the Next refuses to start the core.
-
-The firmware loads it into the cartridge memory (slot 2, SRAM page 32, up to 512K)
-before the core starts. Plain ROMs (8K to 32K) and Konami SCC mapper games work.
-Use 8.3 file names. Remove the line again to start without a cartridge.
+(`A:\SETTINGS` is the `FLHPATH` set in SofaRun's `SROM.INI`; use your own path.)
 
 ## Keyboard
 
@@ -131,7 +186,7 @@ Use 8.3 file names. Remove the line again to start without a cartridge.
 
 CTRL+STOP = TRUE VIDEO + BREAK. Joysticks: the Next's two joystick ports are MSX joystick ports 1 and 2.
 
-Buttons: **RESET** = MSX reset, **NMI** = turbo (7 MHz) on/off, **DRIVE** = back to the Next.
+Buttons: **RESET** = MSX reset (back to the cartridge menu), **NMI** = turbo (7 MHz) on/off, **DRIVE** = back to the Next.
 PS/2 keyboard: F11 turbo, Scroll Lock scanlines, Ctrl+Alt+Del reset,
 Ctrl+Alt+F12 cold reset, Ctrl+Alt+Backspace back to the Next.
 
@@ -144,7 +199,8 @@ Ctrl+Alt+F12 cold reset, Ctrl+Alt+Backspace back to the Next.
 | VDP changes | `rtl/v9958/`: palette starts with the MSX2 default palette; top border drawn in the border colour |
 | VRAM 128K | FPGA block RAM, 64K x 16, gated to the VDP access slot (`rtl/vram_bram.vhd`, `rtl/vdp_ram.vhd`) |
 | Video out | VDP 31 kHz output stretched 5:4 into 720x480p for HDMI and VGA (`rtl/video_out.vhd`) |
-| ROMs | loaded into the 4 MB SRAM by the Next firmware from `core.cfg` |
+| ROMs | BIOS and Nextor loaded into the 4 MB SRAM by the Next firmware from `core.cfg`; cartridges by the menu |
+| Cartridge menu | C + Z80 assembly (SDCC), runs from the IPL ROM: FAT16/FAT32 on both SD cards (`sw/menu`) |
 | Keyboard | Next membrane keyboard mapped to the MSX matrix (`rtl/next_keyboard.vhd`) + PS/2 |
 | Clocks | MMCM: 21.5 MHz MSX clock, 26.875 MHz pixel clock (`rtl/clock_mmcm.v`) |
 
@@ -158,7 +214,7 @@ Slot map:
 | 3-0 | SUB-ROM + MSX-MUSIC |
 | 3-1 | RAM mapper 1 MB |
 | 3-2 | Nextor (SD card) |
-| 3-3 | IPL |
+| 3-3 | IPL (cartridge menu, `sw/menu`) |
 
 ## Building from source
 
@@ -166,6 +222,7 @@ Tested flow: the open-source **openXC7** toolchain in WSL / Linux.
 
 ```
 scripts/install_openxc7.sh      # once: builds GHDL/Yosys/nextpnr-xilinx/prjxray in ~/openxc7
+sw/menu/build.sh                # cartridge menu (SDCC 4.2) -> rtl/gen/ipl_rom.vhd (already included)
 scripts/build_openxc7.sh        # -> sd/machines/msx2/core3.bit
 ```
 
@@ -174,7 +231,9 @@ Only the third-party files the build needs are included under `ext/`, with their
 original headers; the full projects are linked in the credits above.
 
 Simulation: `scripts/sim.sh` (GHDL, RTL) and `sim/gls/run_gls.sh` (Verilator,
-gate-level simulation of the synthesized netlist).
+gate-level simulation of the synthesized netlist). `sw/menu/test/` tests the
+menu on FAT disk images; `sim/msxemu/msxemu.py` is a fast Python model of the
+memory map and SD interface that boots the BIOS, Nextor and MSX-DOS from a card image.
 
 Notes for openXC7 on the Next: the PLLE2 does not work on the hardware, so the
 clocks come from an MMCME2; transparent latches and some distributed-RAM mappings
@@ -185,7 +244,7 @@ had to be rewritten as plain registers / block RAM.
 * Always 60 Hz (keeps HDMI at 720x480p).
 * RTC not battery backed.
 * Slot 1 is empty (the Next's expansion bus is not an MSX cartridge slot).
-* Nextor needs a FAT12/FAT16 partition.
+* Nextor needs a FAT12/FAT16 partition 1 on the card in the second SD slot.
 
 ## Licences
 
